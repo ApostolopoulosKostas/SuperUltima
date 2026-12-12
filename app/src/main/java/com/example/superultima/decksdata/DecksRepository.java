@@ -51,25 +51,25 @@ public class DecksRepository {
         ));
 
         decks.add(new DeckInfo(
-                "Mythical Heroes",
+                "MYTHICAL HEROES",
                 R.drawable.mythicalheroes_a1,
                 new MythicalHeroes().getCards()
         ));
 
         decks.add(new DeckInfo(
-                "Mythical Gods",
+                "MYTHICAL GODS",
                 R.drawable.gods_a1,
                 new MythicalGods().getCards()
         ));
 
         decks.add(new DeckInfo(
-                "Dinosaurs",
+                "DINOSAURS",
                 R.drawable.dino_a1,
                 new Dinosaurs().getCards()
         ));
 
         decks.add(new DeckInfo(
-                "Legendary Weapons",
+                "LEGENDARY WEAPONS",
                 R.drawable.weapons_a1,
                 new LegendaryWeapons().getCards()
         ));
