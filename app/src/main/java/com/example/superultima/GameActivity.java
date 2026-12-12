@@ -470,13 +470,7 @@ public class GameActivity extends AppCompatActivity {
 
         resultValuesList.removeAllViews();
 
-        double topValue = Double.NEGATIVE_INFINITY;
 
-        for (double v : result.statValues) {
-            if (!Double.isNaN(v) && v > topValue) {
-                topValue = v;
-            }
-        }
 
         for (int i = 0; i < result.statValues.length; i++) {
 
@@ -504,8 +498,7 @@ public class GameActivity extends AppCompatActivity {
             row.setGravity(Gravity.CENTER);
             row.setPadding(0, 4, 0, 4);
 
-            boolean hasTopValue =
-                    (value == topValue);
+            boolean hasTopValue = result.best[i];
 
             if (tie && hasTopValue) {
                 row.setTextColor(0xFFFFD700);
@@ -677,6 +670,12 @@ public class GameActivity extends AppCompatActivity {
 
         if (cardImage != null) {
             cardImage.setImageResource(currentCard.image);
+        }
+
+        View superLabel = findViewById(R.id.superUltimaLabel);
+        if (superLabel != null) {
+            superLabel.setVisibility(
+                    currentCard.superUltima ? View.VISIBLE : View.GONE);
         }
 
         currentStatKeys.clear();

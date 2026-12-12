@@ -32,6 +32,8 @@ public class Game implements Serializable {
      * The outcome of a single round: who won (or -1 for a tie), and the
      * stat value each player's card had, so the UI can show both sides.
      */
+
+
     public static class RoundResult implements Serializable {
         private static final long serialVersionUID = 1L;
 
@@ -44,9 +46,13 @@ public class Game implements Serializable {
          */
         public final double[] statValues;
 
-        public RoundResult(int winnerIndex, double[] statValues) {
+        /** True for the winning card, or for every card in a tie. */
+        public final boolean[] best;
+
+        public RoundResult(int winnerIndex, double[] statValues, boolean[] best) {
             this.winnerIndex = winnerIndex;
             this.statValues = statValues;
+            this.best = best;
         }
 
         public boolean isTie() {
@@ -137,59 +143,84 @@ public class Game implements Serializable {
     public RoundResult playRound(int statIndex) {
         double[] statValues = new double[playerCount];
         java.util.Arrays.fill(statValues, Double.NaN);
+        CardInfo[] played = new CardInfo[playerCount];
 
-        int roundWinner = -1;
+        // Is a SuperUltima on the table this round?
+        int superOwner = -1;
+        for (int i = 0; i < playerCount; i++) {
+            List<CardInfo> deck = playerDecks.get(i);
+            if (!deck.isEmpty() && deck.get(0).superUltima) {
+                superOwner = i;
+            }
+        }
+
+        // Which cards can win this round.
+        boolean[] competes = new boolean[playerCount];
         double highestValue = Double.NEGATIVE_INFINITY;
-        boolean tie = false;
-        List<CardInfo> roundCards = new ArrayList<>();
 
         // Collect the top card from every player who still has cards.
         for (int i = 0; i < playerCount; i++) {
             List<CardInfo> playerDeck = playerDecks.get(i);
+            if (playerDeck.isEmpty()) {
+                continue;
+            }
 
-            if (!playerDeck.isEmpty()) {
-                // Remove the top card for the comparison.
-                CardInfo card = playerDeck.remove(0);
-                roundCards.add(card);
+            CardInfo card = playerDeck.remove(0);
+            played[i] = card;
 
-                // Check the value of the chosen statistic on this card.
-                CardInfo.Statistic stat = card.statistics[statIndex];
-                if (stat != null) {
-                    double value = stat.value;
-                    statValues[i] = value;
+            CardInfo.Statistic stat = card.statistics[statIndex];
+            if (stat == null) {
+                continue;
+            }
+            statValues[i] = stat.value;
 
-                    if (value > highestValue) {
-                        // Strictly higher: this player is the new sole leader.
-                        highestValue = value;
-                        roundWinner = i;
-                        tie = false;
-                    } else if (value == highestValue) {
-                        // Equal to the current best: it's a tie (for now).
-                        tie = true;
-                    }
-                }
+            // SuperUltima beats every card except the number 1 cards.
+            competes[i] = superOwner == -1 || card.superUltima || card.number == 1;
+
+            if (competes[i] && stat.value > highestValue) {
+                highestValue = stat.value;
             }
         }
 
-        // This round's cards always go into the pot first.
-        pot.addAll(roundCards);
+        // Find the winner (or a tie) among the cards that can win.
+        boolean[] best = new boolean[playerCount];
+        int roundWinner = -1;
+        int bestCount = 0;
+        for (int i = 0; i < playerCount; i++) {
+            if (competes[i] && statValues[i] == highestValue) {
+                best[i] = true;
+                roundWinner = i;
+                bestCount++;
+            }
+        }
+        boolean tie = bestCount > 1;
 
-        if (tie) {
-            // No one wins yet - the pot (including these cards) carries over
-            // to whoever wins the next round. Turn stays with the same player.
-            return new RoundResult(-1, statValues);
+        // Cards that lost to SuperUltima go straight to its owner.
+        // The cards that compared go into the pot.
+        for (int i = 0; i < playerCount; i++) {
+            if (played[i] == null) {
+                continue;
+            }
+            if (competes[i]) {
+                pot.add(played[i]);
+            } else {
+                playerDecks.get(superOwner).add(played[i]);
+            }
         }
 
-        // The winner takes the entire pot: this round's cards plus anything
-        // carried over from a previous tie.
+        if (tie) {
+            // The pot carries over. Turn stays with the same player.
+            return new RoundResult(-1, statValues, best);
+        }
+
+        // The winner takes the pot and gets the next turn.
         playerDecks.get(roundWinner).addAll(pot);
         pot.clear();
-
-        // The round winner gets the next turn.
         currentPlayerTurn = roundWinner;
 
-        return new RoundResult(roundWinner, statValues);
+        return new RoundResult(roundWinner, statValues, best);
     }
+
 
     /**
      * Checks if the game is over (when only one player has cards left).
