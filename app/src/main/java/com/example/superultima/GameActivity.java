@@ -147,10 +147,12 @@ public class GameActivity extends AppCompatActivity {
         connection = OfflineGameConnection.getInstance();
 
         // 4. Assign Local Player ID
-        // Bot mode: you are player 0. Nearby: the number the host gave.
-        localPlayerId = (connection != null && !isBotMode)
-                ? connection.getLocalPlayerId()
-                : 0;
+        // In multiplayer, the guest device is Player 2 (index 1).
+        if (connection != null && !connection.isHost() && !isBotMode) {
+            localPlayerId = 1;
+        } else {
+            localPlayerId = 0;
+        }
 
         // 5. Setup Networking Listener
         if (connection != null && !isBotMode) {
@@ -269,40 +271,8 @@ public class GameActivity extends AppCompatActivity {
         return game.getCurrentPlayerTurn() == localPlayerId;
     }
 
-    // In bot mode, every player except you is a CPU.
-    private boolean isBot(int playerId) {
-        return isBotMode && playerId != localPlayerId;
-    }
-
-    // The name shown on the result screens.
-    private String playerName(int playerId) {
-        if (playerId == localPlayerId) return "YOU";
-        if (isBot(playerId)) return "CPU " + playerId;
-        return "PLAYER " + (playerId + 1);
-    }
-
-    private void updateTurnLabel() {
-        TextView turnLabel = findViewById(R.id.turnLabel);
-        if (turnLabel == null) return;
-
-        int turn = game.getCurrentPlayerTurn();
-        boolean mine = (turn == localPlayerId);
-
-        String text = mine ? "YOUR TURN" : playerName(turn) + "'S TURN";
-
-        // In nearby play, also show which player this phone is.
-        if (!isBotMode) {
-            text = "YOU ARE PLAYER " + (localPlayerId + 1) + "\n" + text;
-        }
-
-        turnLabel.setText(text);
-        turnLabel.setTextColor(mine ? 0xFF4CAF50 : 0xFFFFFFFF); // green or white
-        turnLabel.setVisibility(View.VISIBLE);
-    }
-
     private void updateTurnUI() {
-        updateTurnLabel();
-        if (isBot(game.getCurrentPlayerTurn()))  {
+        if (isBotMode && game.getCurrentPlayerTurn() == 1) {
             disableStatCards();
             triggerCpuTurn();
             return;
@@ -336,7 +306,6 @@ public class GameActivity extends AppCompatActivity {
     private void executeRound(int statisticPosition) {
         disableStatCards();
 
-        // 1. Remember the stat's name and unit for the result screen.
         String statLabel = "STAT";
         String statUnit = "";
 
@@ -352,15 +321,10 @@ public class GameActivity extends AppCompatActivity {
                     : "";
         }
 
-        // 2. Play the round.
         Game.RoundResult result =
                 game.playRound(statisticPosition);
 
-        // 3. Is the game finished? (youAreOut is only for bot mode.)
-        boolean youAreOut =
-                isBotMode && game.getPlayerCard(localPlayerId) == null;
-
-        if (game.isGameOver() || youAreOut) {
+        if (game.isGameOver()) {
 
             int overallWinner = game.getWinner();
 
@@ -376,7 +340,6 @@ public class GameActivity extends AppCompatActivity {
                             ? "YOU WIN THE GAME!"
                             : "GAME OVER - YOU LOSE.";
 
-            // Last comparison + win/lose message + FINISH button.
             new AlertDialog.Builder(GameActivity.this)
                     .setTitle("GAME OVER")
                     .setMessage(comparisonText + "\n\n" + outcome)
@@ -390,8 +353,13 @@ public class GameActivity extends AppCompatActivity {
             return;
         }
 
-        // 4. The game continues: show the comparison screen.
-        boolean cpuContinues = isBot(game.getCurrentPlayerTurn());
+        int nextPicker =
+                result.isTie()
+                        ? game.getCurrentPlayerTurn()
+                        : result.winnerIndex;
+
+        boolean cpuContinues =
+                isBotMode && nextPicker == 1;
 
         showRoundResultOverlay(
                 result,
@@ -510,7 +478,12 @@ public class GameActivity extends AppCompatActivity {
 
             if (Double.isNaN(value)) continue;
 
-            String name = playerName(i);
+            String name =
+                    (i == localPlayerId)
+                            ? "YOU"
+                            : (isBotMode && i == 1)
+                            ? "CPU"
+                            : "PLAYER " + (i + 1);
 
             String valueText =
                     formatValue(value)
@@ -569,7 +542,7 @@ public class GameActivity extends AppCompatActivity {
             new android.os.Handler(
                     Looper.getMainLooper()
             ).postDelayed(
-                    this::onResultOverlayTapped,
+                    this::hideOverlayAndAdvance,
                     1500
             );
 
@@ -632,7 +605,10 @@ public class GameActivity extends AppCompatActivity {
 
             if (Double.isNaN(statValues[i])) continue;
 
-            String playerName = playerName(i);
+            String playerName =
+                    (isBotMode && i == 1)
+                            ? "CPU"
+                            : "Player " + (i + 1);
 
             String valueText =
                     formatValue(statValues[i]);
@@ -803,16 +779,20 @@ public class GameActivity extends AppCompatActivity {
 
             cpuTurnScheduled = false;
 
-            // Which player chooses now? It can be CPU 1, 2 or 3.
-            int cpuId = game.getCurrentPlayerTurn();
+            if (!isBotMode ||
+                    game.getCurrentPlayerTurn() != 1) {
+                return;
+            }
 
-            if (!isBot(cpuId)) return;
-
-            CardInfo cpuCard = game.getPlayerCard(cpuId);
+            CardInfo cpuCard =
+                    game.getPlayerCard(1);
 
             if (cpuCard == null) return;
 
-            executeRound(CpuPlayer.getBestStatIndex(cpuCard));
+            int bestStatIndex =
+                    CpuPlayer.getBestStatIndex(cpuCard);
+
+            executeRound(bestStatIndex);
 
         }, 1000);
     }
