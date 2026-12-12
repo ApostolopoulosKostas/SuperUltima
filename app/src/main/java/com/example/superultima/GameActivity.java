@@ -147,12 +147,10 @@ public class GameActivity extends AppCompatActivity {
         connection = OfflineGameConnection.getInstance();
 
         // 4. Assign Local Player ID
-        // In multiplayer, the guest device is Player 2 (index 1).
-        if (connection != null && !connection.isHost() && !isBotMode) {
-            localPlayerId = 1;
-        } else {
-            localPlayerId = 0;
-        }
+        // Bot mode: you are player 0. Nearby: the number the host gave.
+        localPlayerId = (connection != null && !isBotMode)
+                ? connection.getLocalPlayerId()
+                : 0;
 
         // 5. Setup Networking Listener
         if (connection != null && !isBotMode) {
@@ -283,7 +281,27 @@ public class GameActivity extends AppCompatActivity {
         return "PLAYER " + (playerId + 1);
     }
 
+    private void updateTurnLabel() {
+        TextView turnLabel = findViewById(R.id.turnLabel);
+        if (turnLabel == null) return;
+
+        int turn = game.getCurrentPlayerTurn();
+        boolean mine = (turn == localPlayerId);
+
+        String text = mine ? "YOUR TURN" : playerName(turn) + "'S TURN";
+
+        // In nearby play, also show which player this phone is.
+        if (!isBotMode) {
+            text = "YOU ARE PLAYER " + (localPlayerId + 1) + "\n" + text;
+        }
+
+        turnLabel.setText(text);
+        turnLabel.setTextColor(mine ? 0xFF4CAF50 : 0xFFFFFFFF); // green or white
+        turnLabel.setVisibility(View.VISIBLE);
+    }
+
     private void updateTurnUI() {
+        updateTurnLabel();
         if (isBot(game.getCurrentPlayerTurn()))  {
             disableStatCards();
             triggerCpuTurn();

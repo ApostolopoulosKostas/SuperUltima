@@ -19,14 +19,12 @@ public class GameStartData implements Serializable {
     public final String deckName;
     public final int playerCount;
     public final long shuffleSeed;
+    public final int playerId; // which player this phone is (1, 2 or 3 inside the code)
 
-    public GameStartData(
-            String deckName,
-            int playerCount,
-            long shuffleSeed) {
-
+    public GameStartData(String deckName, int playerCount, long shuffleSeed, int playerId) {
         this.deckName = deckName;
         this.playerCount = playerCount;
         this.shuffleSeed = shuffleSeed;
+        this.playerId = playerId;
     }
 }

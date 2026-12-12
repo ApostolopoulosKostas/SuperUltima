@@ -194,6 +194,16 @@
                     android:textStyle="bold"
                     android:fontFamily="@font/pixeboy"/>
 
+                <TextView
+                    android:id="@+id/turnLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:fontFamily="@font/pixeboy"
+                    android:visibility="gone"/>
+
                 <Button
                     android:id="@+id/readMoreButton"
                     android:layout_width="wrap_content"

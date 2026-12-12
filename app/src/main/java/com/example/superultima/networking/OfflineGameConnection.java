@@ -133,6 +133,7 @@ public class OfflineGameConnection {
 
                     if (object instanceof GameStartData) {
                         GameStartData data = (GameStartData) object;
+                        localPlayerId = data.playerId;
                         if (OfflineGameConnection.this.listener != null) {
                             OfflineGameConnection.this.listener.onGameStarted(data.deckName, data.playerCount, data.shuffleSeed);
                         }
@@ -144,6 +145,11 @@ public class OfflineGameConnection {
 
                 // 2. Parse as string command (moves or round sync)
                 String message = new String(bytes, StandardCharsets.UTF_8);
+                // Guests are connected only to the host, so the host
+                // forwards each message to the other guests.
+                if (isHost) {
+                    relayToOtherGuests(endpointId, bytes);
+                }
                 if (message.startsWith(MOVE_PREFIX)) {
                     int statIndex = Integer.parseInt(message.substring(MOVE_PREFIX.length()));
                     if (OfflineGameConnection.this.listener != null) {
@@ -216,12 +222,27 @@ public class OfflineGameConnection {
         };
     }
 
+    private void relayToOtherGuests(String senderId, byte[] bytes) {
+        ArrayList<String> others = new ArrayList<>(connectedEndpointIds);
+        others.remove(senderId); // don't send it back to the sender
+        if (!others.isEmpty()) {
+            connectionsClient.sendPayload(others, Payload.fromBytes(bytes));
+        }
+    }
+
     public void setListener(ConnectionListener listener) {
         this.listener = listener;
     }
 
     public boolean isHost() {
         return isHost;
+    }
+
+    /** This phone's player number. The host is 0. */
+    private int localPlayerId = 0;
+
+    public int getLocalPlayerId() {
+        return localPlayerId;
     }
 
     /**
@@ -258,18 +279,27 @@ public class OfflineGameConnection {
      * anyone's hand over the network.
      */
     public void startGame(String deckName, int playerCount, long shuffleSeed) {
-        GameStartData data = new GameStartData(deckName, playerCount, shuffleSeed);
-        try {
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            ObjectOutputStream objectOutput = new ObjectOutputStream(output);
-            objectOutput.writeObject(data);
-            objectOutput.flush();
-            byte[] bytes = output.toByteArray();
+        localPlayerId = 0; // the host
+        int playerId = 1;  // the first guest
 
-            Payload payload = Payload.fromBytes(bytes);
-            connectionsClient.sendPayload(new ArrayList<>(connectedEndpointIds), payload);
-        } catch (Exception e) {
-            e.printStackTrace();
+        // One message per guest, each with a different player number.
+        for (String endpointId : connectedEndpointIds) {
+            if (playerId >= playerCount) break;
+
+            GameStartData data =
+                    new GameStartData(deckName, playerCount, shuffleSeed, playerId);
+            try {
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                ObjectOutputStream objectOutput = new ObjectOutputStream(output);
+                objectOutput.writeObject(data);
+                objectOutput.flush();
+
+                connectionsClient.sendPayload(
+                        endpointId, Payload.fromBytes(output.toByteArray()));
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            playerId++;
         }
     }
 
