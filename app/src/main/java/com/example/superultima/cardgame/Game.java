@@ -209,7 +209,11 @@ public class Game implements Serializable {
         }
 
         if (tie) {
-            // The pot carries over. Turn stays with the same player.
+            // The pot carries over. If the player who chooses has no
+            // cards left, the turn moves to the next player with cards.
+            while (playerDecks.get(currentPlayerTurn).isEmpty() && !isGameOver()) {
+                currentPlayerTurn = (currentPlayerTurn + 1) % playerCount;
+            }
             return new RoundResult(-1, statValues, best);
         }
 
