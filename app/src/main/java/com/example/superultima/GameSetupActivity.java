@@ -48,8 +48,8 @@ public class GameSetupActivity extends AppCompatActivity {
     private MaterialButton btnStartDuel;
     private MaterialButton btnCancel;
 
-    // UI elements for deck selection and info display
-    private Spinner deckSpinner;
+
+    private String chosenDeckName;
     private TextView deckInfoText;
 
     /** The list of cards for the chosen deck theme. */
@@ -119,8 +119,10 @@ public class GameSetupActivity extends AppCompatActivity {
         // Initialize UI component references
         initializeViews();
 
-        // Configure the deck selection spinner
-        setupDeckSpinner();
+        loadChosenDeck();
+
+
+
 
         // Set up click listeners for role, mode, and player count selection
         setupSelectionListeners();
@@ -129,6 +131,9 @@ public class GameSetupActivity extends AppCompatActivity {
         updateRoleSelection();
         updateModeSelection();
         updatePlayerCountSelection();
+        // A joiner plays with the host's deck, so hide ours.
+        findViewById(R.id.selectedDeckText)
+                .setVisibility(isHosting ? View.VISIBLE : View.GONE);
     }
     private int dpToPx(int dp) {
         return Math.round(
@@ -147,60 +152,9 @@ public class GameSetupActivity extends AppCompatActivity {
         btn4Players = findViewById(R.id.btn4Players);
         btnStartDuel = findViewById(R.id.btnStartDuel);
         btnCancel = findViewById(R.id.btnCancel);
-        deckSpinner = findViewById(R.id.deckSpinner);
         deckInfoText = findViewById(R.id.deckInfoText);
     }
 
-    /** Configures the spinner used to select between different card decks. */
-    private void setupDeckSpinner() {
-
-        List<DeckInfo> decks = DecksRepository.getDecks();
-
-        List<String> deckNames = new ArrayList<>();
-
-        for (DeckInfo deck : decks) {
-            deckNames.add(deck.name);
-        }
-
-        ArrayAdapter<String> adapter = new ArrayAdapter<String>(
-                this,
-                android.R.layout.simple_spinner_item,
-                deckNames) {
-
-            @Override
-            public View getView(int position, View convertView, ViewGroup parent) {
-                TextView view = (TextView) super.getView(position, convertView, parent);
-                view.setTextColor(Color.WHITE);
-                view.setTextSize(14f);
-                return view;
-            }
-
-            @Override
-            public View getDropDownView(int position, View convertView, ViewGroup parent) {
-                TextView view = (TextView) super.getView(position, convertView, parent);
-                view.setTextColor(Color.WHITE);
-                view.setBackgroundColor(Color.parseColor("#171C24"));
-                view.setPadding(24, 24, 24, 24);
-                return view;
-            }
-        };
-
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        deckSpinner.setAdapter(adapter);
-
-        deckSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                selectedDeckCards = decks.get(position).cards;
-            }
-
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {
-                selectedDeckCards = decks.get(0).cards;
-            }
-        });
-    }
 
     /** Sets up click listeners for all configuration buttons. */
     private void setupSelectionListeners() {
@@ -221,6 +175,8 @@ public class GameSetupActivity extends AppCompatActivity {
             hostIsReadyToStart = false;
             updateModeSelection();
         });
+
+
 
         btnModePassPlay.setOnClickListener(v -> {
             if (hasNearbyPermissions()) {
@@ -251,6 +207,30 @@ public class GameSetupActivity extends AppCompatActivity {
 
         btnStartDuel.setOnClickListener(v -> handleStartDuelAction());
         btnCancel.setOnClickListener(v -> finish());
+    }
+
+    /** Finds the deck that was chosen on the first screen. */
+    private void loadChosenDeck() {
+        // 1. Read the name that the first screen sent.
+        String wanted = getIntent().getStringExtra("deck_name");
+
+        // 2. Start with the first deck, in case no name arrived.
+        List<DeckInfo> decks = DecksRepository.getDecks();
+        DeckInfo chosen = decks.get(0);
+
+        // 3. Look for the deck with that name.
+        for (DeckInfo deck : decks) {
+            if (deck.name.equals(wanted)) {
+                chosen = deck;
+            }
+        }
+
+        // 4. Remember it and show it.
+        selectedDeckCards = chosen.cards;
+        chosenDeckName = chosen.name;
+
+        TextView deckText = findViewById(R.id.selectedDeckText);
+        deckText.setText("DECK: " + chosen.name.toUpperCase());
     }
 
     /** Updates the Role selection UI (Host vs Joiner). */
@@ -389,7 +369,9 @@ public class GameSetupActivity extends AppCompatActivity {
         OfflineGameConnection connection = OfflineGameConnection.getInstance();
         if (connection == null) return;
 
-        String deckName = deckSpinner.getSelectedItem().toString();
+        String deckName = chosenDeckName;
+
+
 
         // Pick one shuffle seed and use it for BOTH the host's own game and
         // the message sent to guests. Every device rebuilds the same
@@ -441,4 +423,5 @@ public class GameSetupActivity extends AppCompatActivity {
             nearbyPermissionLauncher.launch(permissions.toArray(new String[0]));
         }
     }
+
 }

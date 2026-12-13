@@ -124,7 +124,7 @@
             android:layout_weight="1"
             android:backgroundTint="#1E232A"
             android:fontFamily="@font/pixeboy"
-            android:text="PASS &amp; PLAY"
+            android:text="ADD PLAYERS"
             android:textColor="#FFFFFF"
             android:textSize="14sp"
             app:cornerRadius="10dp"
@@ -132,29 +132,21 @@
             app:strokeWidth="1dp" />
     </LinearLayout>
 
-    <!-- CHOOSE DECK THEME SECTION -->
+    <!-- CHOSEN DECK -->
     <TextView
-        android:id="@+id/deckThemeLabel"
-        android:layout_width="wrap_content"
+        android:id="@+id/selectedDeckText"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:fontFamily="@font/homevideoboldr90dv"
-        android:text="CHOOSE DECK THEME"
+        android:gravity="center"
+        android:fontFamily="@font/pixeboy"
         android:textColor="#FFD700"
-        android:textSize="13sp"
+        android:textSize="20sp"
         app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/duelModeContainer" />
 
-    <Spinner
-        android:id="@+id/deckSpinner"
-        android:layout_width="0dp"
-        android:layout_height="50dp"
-        android:layout_marginTop="8dp"
-        android:background="#1E232A"
-        android:paddingHorizontal="12dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/deckThemeLabel" />
+
 
     <!-- NUMBER OF PLAYERS SECTION -->
     <TextView
@@ -167,7 +159,8 @@
         android:textColor="#FFD700"
         android:textSize="13sp"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/deckSpinner" />
+        app:layout_constraintTop_toBottomOf="@id/selectedDeckText" />
+
 
     <LinearLayout
         android:id="@+id/playersCountContainer"

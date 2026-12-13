@@ -74,11 +74,12 @@ public class DecksRepository {
                 new LegendaryWeapons().getCards()
         ));
 
-
-
-
-
-
+        for (DeckInfo deck : decks) {
+            if (deck.name.equals("Mythical Gods")) deck.focusY = 0.08f;
+            if (deck.name.equals("Mythical Heroes")) deck.focusY = 0.10f;
+            if (deck.name.equals("MYTHICAL BEASTS")) deck.focusY = 0.15f;
+            // To lock a deck: if (deck.name.equals("TANKS")) deck.locked = true;
+        }
 
         return decks;
     }

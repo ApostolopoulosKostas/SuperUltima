@@ -1,26 +1,27 @@
 package com.example.superultima;
 
 import android.content.Intent;
+import android.graphics.Matrix;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
 import android.widget.Button;
-import androidx.activity.EdgeToEdge;
+import android.widget.GridLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
+import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.example.superultima.cardgame.CardActivity;
-import java.util.ArrayList;
-import java.util.List;
-import android.view.LayoutInflater;
-import android.view.View;
-import android.widget.GridLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import com.google.android.material.card.MaterialCardView;
 import com.example.superultima.decksdata.DeckInfo;
 import com.example.superultima.decksdata.DecksRepository;
+import com.google.android.material.card.MaterialCardView;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The main menu activity for the Super Ultima application.
@@ -33,60 +34,46 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        // Enable edge-to-edge display to use the full screen area.
         setContentView(R.layout.activity_main);
 
+        // The small decks.
         GridLayout decksContainer = findViewById(R.id.decksContainer);
-
         List<DeckInfo> decks = DecksRepository.getDecks();
 
-        selectedDeck = decks.get(0);
-
-// Add more decks here...
-
         for (DeckInfo deck : decks) {
-
-            View deckView = LayoutInflater.from(this)
+            MaterialCardView card = (MaterialCardView) LayoutInflater.from(this)
                     .inflate(R.layout.decks, decksContainer, false);
 
-            ImageView deckImage = deckView.findViewById(R.id.deckImage);
-            TextView deckName = deckView.findViewById(R.id.deckName);
+            ImageView image = card.findViewById(R.id.deckImage);
+            image.setImageResource(deck.image);
+            image.setAlpha(deck.locked ? 0.35f : 1f);
+            card.findViewById(R.id.deckLock)
+                    .setVisibility(deck.locked ? View.VISIBLE : View.GONE);
+            card.setContentDescription(deck.name);
 
-            deckImage.setImageResource(deck.image);
-            deckName.setText(deck.name);
-            // Highlight the selected deck.
-            if (deck == selectedDeck) {
-                selectedDeckView = deckView;
+            // Each column gets the same width.
+            GridLayout.LayoutParams params = new GridLayout.LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED),
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f));
+            params.width = 0;
+            params.height = dp(88);
+            params.setMargins(dp(4), dp(4), dp(4), dp(4));
+            card.setLayoutParams(params);
 
-                MaterialCardView card =
-                        deckView.findViewById(R.id.deckCard);
+            card.setOnClickListener(v -> selectDeck(deck, card));
+            decksContainer.addView(card);
 
-                card.setStrokeWidth(4);
+            if (selectedDeck == null) {
+                selectDeck(deck, card); // the first deck at start
             }
-// Set a click listener to select the deck when clicked.
-            deckView.setOnClickListener(v -> {
-
-                if (selectedDeckView != null) {
-                    MaterialCardView oldCard =
-                            selectedDeckView.findViewById(R.id.deckCard);
-
-                    oldCard.setStrokeWidth(1);
-                }
-
-                selectedDeck = deck;
-                selectedDeckView = deckView;
-
-                MaterialCardView card =
-                        deckView.findViewById(R.id.deckCard);
-
-                card.setStrokeWidth(4);
-            });
-
-            decksContainer.addView(deckView);
         }
 
-        // Adjust view padding to account for system bars (status bar, navigation bar).
+        // Fit the big picture again if the size of its frame changes.
+        findViewById(R.id.bigDeckImage).addOnLayoutChangeListener(
+                (v, l, t, r, b, oldL, oldT, oldR, oldB) ->
+                        fillFrame((ImageView) v, selectedDeck.focusY));
+
+        // Keep the screen clear of the system bars.
         ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(R.id.main),
                 (v, insets) -> {
@@ -101,25 +88,28 @@ public class MainActivity extends AppCompatActivity {
                 }
         );
 
-        // PLAY NOW button: Navigates to the GameSetupActivity to choose mode and deck.
+        // PLAY NOW: opens the game setup with the chosen deck.
         Button playButton = findViewById(R.id.playButton);
         playButton.setOnClickListener(v -> {
+            if (selectedDeck.locked) {
+                Toast.makeText(this, "Buying decks is coming soon",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
             Intent intent = new Intent(MainActivity.this, GameSetupActivity.class);
+            intent.putExtra("deck_name", selectedDeck.name);
             startActivity(intent);
         });
 
-        // BROWSE ALL CARDS button: Opens the CardActivity to view all cards in the Airplanes deck.
+        // BROWSE ALL CARDS: shows the cards of the chosen deck.
         Button browseCardsButton = findViewById(R.id.browseCardsButton);
         browseCardsButton.setOnClickListener(v -> {
-            // Load the default deck for viewing.
-
-
             Intent intent = new Intent(MainActivity.this, CardActivity.class);
             intent.putExtra("deck", new ArrayList<>(selectedDeck.cards));
             startActivity(intent);
         });
 
-        // RULES button: Displays a simple dialog explaining how to play the game.
+        // RULES: explains how to play.
         Button rulesButton = findViewById(R.id.rulesButton);
         rulesButton.setOnClickListener(v -> {
             new AlertDialog.Builder(MainActivity.this)
@@ -158,5 +148,51 @@ public class MainActivity extends AppCompatActivity {
                     .setPositiveButton("OK", null)
                     .show();
         });
+    }
+
+    /** Shows the tapped deck in the big card. */
+    private void selectDeck(DeckInfo deck, MaterialCardView card) {
+        if (selectedDeckView != null) {
+            ((MaterialCardView) selectedDeckView).setStrokeWidth(0);
+        }
+        selectedDeck = deck;
+        selectedDeckView = card;
+        card.setStrokeWidth(dp(3));
+
+        ImageView image = findViewById(R.id.bigDeckImage);
+        image.setImageResource(deck.image);
+        image.setAlpha(deck.locked ? 0.45f : 1f);
+        image.post(() -> fillFrame(image, selectedDeck.focusY));
+
+        TextView name = findViewById(R.id.bigDeckName);
+        name.setText(deck.name);
+
+        TextView info = findViewById(R.id.bigDeckInfo);
+        info.setText((deck.locked ? "Locked deck · " : "") + deck.cards.size() + " cards");
+
+        Button play = findViewById(R.id.playButton);
+        play.setText(deck.locked ? "UNLOCK" : "PLAY NOW");
+        findViewById(R.id.browseCardsButton).setEnabled(!deck.locked);
+    }
+
+    /** Fills the frame with no bars, keeping the chosen part of the picture. */
+    private void fillFrame(ImageView view, float focusY) {
+        Drawable picture = view.getDrawable();
+        if (picture == null) return;
+
+        float width = picture.getIntrinsicWidth();
+        float height = picture.getIntrinsicHeight();
+        float scale = Math.max(view.getWidth() / width, view.getHeight() / height);
+
+        Matrix matrix = new Matrix();
+        matrix.setScale(scale, scale);
+        matrix.postTranslate(
+                (view.getWidth() - width * scale) / 2f,
+                (view.getHeight() - height * scale) * focusY);
+        view.setImageMatrix(matrix);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }
